@@ -28,6 +28,8 @@ class CreateTest extends TestCase
         $payload = [
             'short_code'        => '1234567890123',
             'firstname'         => 'Test',
+            'lastname'          => 'Testov',
+            'guid'              => 'guid-1',
             'name'              => 'Test',
             'birthdate'         => '04.07.1997',
             'phone'             => '+79998887766',
@@ -70,6 +72,8 @@ class CreateTest extends TestCase
         $payload = [
             'short_code'        => '1234567890123',
             'firstname'         => 'Test',
+            'lastname'          => 'Testov',
+            'guid'              => 'guid-1',
             'name'              => 'Test',
             'birthdate'         => '04.07.1997',
             'phone'             => '79998887766',
@@ -102,6 +106,8 @@ class CreateTest extends TestCase
         $payload = [
             'short_code'        => '1234567890123',
             'firstname'         => 'Test',
+            'lastname'          => 'Testov',
+            'guid'              => 'guid-1',
             'name'              => 'Test',
             'birthdate'         => '04.07.199',
             'phone'             => '+79998887766',
@@ -117,5 +123,33 @@ class CreateTest extends TestCase
                     'birthdate'
                 ]
             ]);
+    }
+
+    /** 1С передаёт минимум: номер, фамилия, имя, guid, статус; остальное пусто или null. */
+    public function test_card_creating_minimal_fields_with_nulls()
+    {
+        Passport::actingAsClient(Client::factory()->create(), ['*']);
+
+        $payload = [
+            'short_code' => 'DISN55071',
+            'name'       => 'Попкова',
+            'firstname'  => 'Светлана',
+            'lastname'   => null,
+            'birthdate'  => null,
+            'phone'      => '',
+            'guid'       => 'f3b1-1c',
+            'status'     => 0,
+        ];
+        $this->postJson(route('api.bonus.card.store'), $payload)->assertStatus(201)
+            ->assertJson(['short_code' => 'DISN55071', 'name' => 'Попкова', 'guid' => 'f3b1-1c']);
+        $this->assertDatabaseHas('cards', ['short_code' => 'DISN55071', 'lastname' => null, 'birthdate' => null, 'phone' => null, 'gender' => 0]);
+
+        // без обязательных — отказ
+        $this->postJson(route('api.bonus.card.store'), ['short_code' => 'DISN55072', 'firstname' => 'X', 'status' => 0])
+            ->assertStatus(422)->assertJsonValidationErrors(['name', 'guid']);
+
+        // обновление: пустое отчество и дата рождения принимаются
+        $this->putJson(route('api.bonus.card.update', 'DISN55071'), ['short_code' => 'DISN55071', 'lastname' => '', 'birthdate' => null, 'city' => 'Омск'])
+            ->assertStatus(200)->assertJson(['city' => 'Омск']);
     }
 }

@@ -29,13 +29,13 @@ class CardController extends Controller
             $cards = Card::withTrashed()->with('legal_entity')
                 ->where(function ($w) use ($q, $digits) {
                     $w->where('short_code', 'like', "%{$q}%")
-                      ->orWhere('lastname', 'like', "{$q}%")
+                      ->orWhere('name', 'like', "{$q}%")
                       ->orWhere('guid', $q);
                     if (strlen($digits) >= 5) {
                         $w->orWhere('phone', 'like', "%{$digits}%");
                     }
                 })
-                ->orderBy('lastname')->limit(100)->get();
+                ->orderBy('name')->limit(100)->get();
 
             if ($cards->count() === 1) {
                 return redirect()->route('admin.cards.show', $cards->first());
@@ -189,9 +189,9 @@ class CardController extends Controller
     public function profile(Request $request, Card $card)
     {
         $data = $request->validate([
-            'firstname'        => ['required', 'string', 'max:255'],
-            'name'             => ['nullable', 'string', 'max:255'],
-            'lastname'         => ['nullable', 'string', 'max:255'],
+            'name'             => ['required', 'string', 'max:255'],  // фамилия
+            'firstname'        => ['required', 'string', 'max:255'],  // имя
+            'lastname'         => ['nullable', 'string', 'max:255'],  // отчество
             'birthdate'        => ['nullable', 'date'],
             'phone'            => ['nullable', 'string', 'max:20', 'regex:/^\+?[0-9]{10,15}$/'],
             'email'            => ['nullable', 'email', 'max:255'],
@@ -202,7 +202,6 @@ class CardController extends Controller
             'phone.regex' => 'Телефон — только цифры, можно с +, например +79139465878',
         ]);
         $data['newsletter_agree'] = !empty($data['newsletter_agree']);
-        $data['name'] = $data['name'] ?? '';
 
         $fields = array_keys($data);
         $old = $card->only($fields);
@@ -238,7 +237,7 @@ class CardController extends Controller
             fputcsv($out, ['Карта', 'Фамилия', 'Имя', 'Телефон', 'Юрлицо', 'Баланс', 'Операций', 'Последний документ', 'Статус'], ';');
             foreach ($list as $r) {
                 $c = $r['card'];
-                fputcsv($out, [$c->short_code, $c->lastname, $c->firstname, $c->phone, $c->legal_entity?->inn, number_format($r['balance'], 2, ',', ''), $r['ops'], $r['last_date'], Card::$statuses[$c->status] ?? $c->status], ';');
+                fputcsv($out, [$c->short_code, $c->name, $c->firstname, $c->phone, $c->legal_entity?->inn, number_format($r['balance'], 2, ',', ''), $r['ops'], $r['last_date'], Card::$statuses[$c->status] ?? $c->status], ';');
             }
             rewind($out);
             return response(stream_get_contents($out), 200, [

@@ -46,7 +46,9 @@ class CardService implements CardInterface{
             return false;
         }
         foreach( $data as $key => $value ){
-            $card->{$key} = $value;
+            if( in_array( $key, $card->getFillable(), true ) ){
+                $card->{$key} = $value;
+            }
         }
         $card->save();
         return new CardResource( $card );

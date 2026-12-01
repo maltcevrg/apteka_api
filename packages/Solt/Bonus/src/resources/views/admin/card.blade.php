@@ -27,9 +27,9 @@
   <form method="post" action="{{ route('admin.cards.profile', $card) }}">
     @csrf
     <div class="row">
-      <div class="field"><label>Фамилия</label><input type="text" name="lastname" value="{{ old('lastname', $card->lastname) }}" style="width:180px;"></div>
+      <div class="field"><label>Фамилия *</label><input type="text" name="name" value="{{ old('name', $card->name) }}" required style="width:180px;"></div>
       <div class="field"><label>Имя *</label><input type="text" name="firstname" value="{{ old('firstname', $card->firstname) }}" required style="width:160px;"></div>
-      <div class="field"><label>Отчество</label><input type="text" name="name" value="{{ old('name', $card->name) }}" style="width:180px;"></div>
+      <div class="field"><label>Отчество</label><input type="text" name="lastname" value="{{ old('lastname', $card->lastname) }}" style="width:180px;"></div>
       <div class="field"><label>Дата рождения</label><input type="date" name="birthdate" value="{{ old('birthdate', $card->birthdate ? \Carbon\Carbon::parse($card->birthdate)->format('Y-m-d') : '') }}"></div>
       <div class="field"><label>Пол</label><select name="gender">@foreach (\Solt\Bonus\Models\Card::$genders as $k => $v)<option value="{{ $k }}" @selected((string) old('gender', $card->gender) === (string) $k)>{{ $v }}</option>@endforeach</select></div>
     </div>
@@ -44,7 +44,7 @@
   <table style="margin-top:12px;">
   @else
   <table>
-    <tr><th style="width:220px;">ФИО</th><td>{{ $card->lastname }} {{ $card->firstname }} {{ $card->name }}</td></tr>
+    <tr><th style="width:220px;">ФИО</th><td>{{ $card->name }} {{ $card->firstname }} {{ $card->lastname }}</td></tr>
     <tr><th>Телефон / e-mail</th><td>{{ $card->phone ?: '—' }} {{ $card->email ? ' / ' . $card->email : '' }}</td></tr>
     <tr><th>Дата рождения / пол / город</th><td>{{ $card->birthdate ? \Carbon\Carbon::parse($card->birthdate)->format('d.m.Y') : '—' }} / {{ \Solt\Bonus\Models\Card::$genders[$card->gender] ?? '—' }} / {{ $card->city ?: '—' }}</td></tr>
   @endif
