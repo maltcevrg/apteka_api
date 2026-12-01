@@ -41,11 +41,13 @@ class CardOperationService implements CardOperationInterface{
                 return false; // карта удалена или аннулирована
             }
             $pharmacy = Pharmacy::findByNumber( $data['pharmacy_number'] );
+            $legalEntity = LegalEntity::findByInn( $data['inn'] );
 
             // Повтор того же документа (касса не дождалась ответа и прислала снова):
             // возвращаем уже записанную операцию, ничего не дублируя.
-            // Один документ может содержать много карт (массовое начисление) — карта входит в ключ.
-            $dup = CardOperation::findDuplicate( $pharmacy?->id, (string) $data['document_number'], (string) $data['document_type'], (int) $data['action'], (int) $card->id );
+            // Ключ: карта + аптека + ИНН + дата + номер + тип + вид. Один документ может
+            // содержать много карт и несколько юрлиц (бонусы делятся по процентам).
+            $dup = CardOperation::findDuplicate( (int) $card->id, $pharmacy?->id, $legalEntity?->id, (string) $data['document_date'], (string) $data['document_number'], (string) $data['document_type'], (int) $data['action'] );
             if( $dup ){
                 $dup->setAttribute('duplicate', true);
                 return new CardOperationResource( $dup );
