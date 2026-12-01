@@ -257,16 +257,16 @@ class CardsAndLogTest extends TestCase
         $this->actingAs($this->editor());
 
         $this->post("/admin/cards/{$card->id}/profile", [
-            'firstname' => 'Анна', 'lastname' => 'Денисова', 'name' => '', 'phone' => '+79139465878', 'email' => 'a@b.ru',
+            'firstname' => 'Анна', 'name' => 'Денисова', 'lastname' => '', 'phone' => '+79139465878', 'email' => 'a@b.ru',
             'city' => 'Новосибирск', 'gender' => 1, 'birthdate' => '1990-05-01', 'newsletter_agree' => 1,
         ])->assertSessionHas('success');
         $card->refresh();
-        $this->assertSame('Денисова', $card->lastname);
+        $this->assertSame('Денисова', $card->name);
         $this->assertSame('+79139465878', $card->phone);
         $this->assertTrue((bool) $card->newsletter_agree);
         $this->assertDatabaseHas('admin_logs', ['action' => 'card.update']);
 
-        $this->post("/admin/cards/{$card->id}/profile", ['firstname' => 'Анна', 'gender' => 1, 'phone' => 'abc'])->assertSessionHasErrors('phone');
+        $this->post("/admin/cards/{$card->id}/profile", ['firstname' => 'Анна', 'name' => 'Денисова', 'gender' => 1, 'phone' => 'abc'])->assertSessionHasErrors('phone');
 
         // в минус
         $this->get('/admin/cards-negative')->assertOk()->assertSee('нет');
@@ -277,7 +277,7 @@ class CardsAndLogTest extends TestCase
         $this->get('/admin')->assertOk()->assertSee('Карты в минусе');
 
         $this->actingAs($this->viewer());
-        $this->post("/admin/cards/{$card->id}/profile", ['firstname' => 'X', 'gender' => 0])->assertForbidden();
+        $this->post("/admin/cards/{$card->id}/profile", ['firstname' => 'X', 'name' => 'Y', 'gender' => 0])->assertForbidden();
     }
 
     public function test_check_lists_broken_cards_with_rebuild_buttons()

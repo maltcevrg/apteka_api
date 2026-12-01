@@ -16,7 +16,7 @@
       @php($c = $r['card'])
       <tr>
         <td><a href="{{ route('admin.cards.show', $c) }}"><code>{{ $c->short_code }}</code></a></td>
-        <td>{{ $c->lastname }} {{ $c->firstname }} {{ $c->name }}</td>
+        <td>{{ $c->name }} {{ $c->firstname }} {{ $c->lastname }}</td>
         <td>{{ $c->phone }}</td>
         <td>{{ $c->legal_entity?->inn }}</td>
         <td class="num neg">{{ number_format($r['balance'], 2, ',', ' ') }}</td>

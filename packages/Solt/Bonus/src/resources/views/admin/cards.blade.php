@@ -19,7 +19,7 @@
     @foreach ($cards as $c)
       <tr>
         <td><a href="{{ route('admin.cards.show', $c) }}"><code>{{ $c->short_code }}</code></a></td>
-        <td>{{ $c->firstname }} {{ $c->name }} {{ $c->lastname }}</td>
+        <td>{{ $c->name }} {{ $c->firstname }} {{ $c->lastname }}</td>
         <td>{{ $c->phone }}</td>
         <td>{{ $c->city }}</td>
         <td>{{ $c->legal_entity?->inn }}</td>
