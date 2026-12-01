@@ -120,12 +120,15 @@ class CardOperation extends Model
 
     /**
      * Уже проведённый документ (повтор запроса от кассы).
-     * Ключ: аптека + номер + тип + вид операции + карта, не погашенный.
-     * Один документ может содержать много карт (массовое начисление) — это разные операции.
+     * Ключ: карта + аптека + юрлицо (ИНН) + дата + номер + тип документа + вид операции, не погашенный.
+     * Один документ может содержать много карт (массовое начисление) и несколько юрлиц
+     * (бонусы акции делятся между юрлицами по процентам) — это разные операции.
      */
-    static function findDuplicate( ?int $pharmacy_id, string $document_number, string $document_type, int $action, int $card_id ){
-        return self::where('pharmacy_id', $pharmacy_id)
-            ->where('card_id', $card_id)
+    static function findDuplicate( int $card_id, ?int $pharmacy_id, ?int $legal_entity_id, string $document_date, string $document_number, string $document_type, int $action ){
+        return self::where('card_id', $card_id)
+            ->where('pharmacy_id', $pharmacy_id)
+            ->where('legal_entity_id', $legal_entity_id)
+            ->whereDate('document_date', substr($document_date, 0, 10))
             ->where('document_number', $document_number)
             ->where('document_type', $document_type)
             ->where('action', $action)

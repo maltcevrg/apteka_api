@@ -138,4 +138,22 @@ class IdempotencyTest extends TestCase
         $this->postJson(route('api.bonus.increase.store'), $this->payload($this->pharmacyA, '1', '000000000004'))->assertStatus(201);
         $this->assertNotNull(CardOperation::where('document_number', '000000000004')->value('document_time'));
     }
+
+    public function test_one_document_split_between_legal_entities_by_inn()
+    {
+        // акция: один документ, одна карта, одна аптека, бонусы делятся между двумя юрлицами
+        $leB = \Solt\Bonus\Models\LegalEntity::factory()->create();
+        $p1 = $this->payload($this->pharmacyA, '20', 'Ц0-000000003', ['document_type' => 'БонусныеАкции']);
+        $p2 = $p1; $p2['inn'] = $leB->inn; $p2['amount'] = '30';
+
+        $this->postJson(route('api.bonus.increase.store'), $p1)->assertStatus(201)->assertJson(['duplicate' => false, 'balance' => 20]);
+        $this->postJson(route('api.bonus.increase.store'), $p2)->assertStatus(201)->assertJson(['duplicate' => false, 'balance' => 50]);
+        // повтор любой из частей — дубль
+        $this->postJson(route('api.bonus.increase.store'), $p2)->assertStatus(201)->assertJson(['duplicate' => true, 'balance' => 50]);
+        $this->assertSame(2, CardOperation::count());
+
+        // тот же номер, но другая дата документа — другой документ
+        $p3 = $p1; $p3['document_date'] = '21.11.2026';
+        $this->postJson(route('api.bonus.increase.store'), $p3)->assertStatus(201)->assertJson(['duplicate' => false, 'balance' => 70]);
+    }
 }

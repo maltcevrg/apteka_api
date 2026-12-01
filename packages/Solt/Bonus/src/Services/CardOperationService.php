@@ -58,7 +58,7 @@ class CardOperationService implements CardOperationInterface{
 
             $card_operation = LedgerService::append(
                 $card,
-                LegalEntity::findByInn( $data['inn'] ),
+                $legalEntity,
                 $pharmacy,
                 (int) $data['action'],
                 $amount,
