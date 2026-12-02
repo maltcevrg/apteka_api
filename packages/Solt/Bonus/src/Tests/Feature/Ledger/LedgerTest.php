@@ -123,14 +123,14 @@ class LedgerTest extends TestCase
         $this->assertSame([], LedgerService::checkCard($this->card->id));
     }
 
-    public function test_cancel_twice_is_idempotent()
+    public function test_cancel_twice_is_rejected()
     {
         $p = $this->payload($this->pharmacyA, '100');
         $this->postJson(route('api.bonus.increase.store'), $p)->assertStatus(201);
 
         $this->postJson(route('api.bonus.increase.cancel'), $this->cancelPayload($p))->assertStatus(204);
-        // повтор отмены — успех без второго сторно
-        $this->postJson(route('api.bonus.increase.cancel'), $this->cancelPayload($p))->assertStatus(204);
+        // повтор отмены — ошибка, второго сторно нет
+        $this->postJson(route('api.bonus.increase.cancel'), $this->cancelPayload($p))->assertStatus(409)->assertJson(['error' => 'DUPLICATE']);
 
         $this->assertCount(2, CardOperation::where('card_id', $this->card->id)->get());
         $this->getJson(route('api.bonus.balance.get', $this->card->short_code))->assertJson(['balance' => 0]);

@@ -27,8 +27,6 @@ class CardOperationResource extends JsonResource
             'amount'            => $this->amount,
             'amount_requested'  => $this->amount_requested,
             'offline'           => (bool) $this->offline,
-            // true — документ уже был проведён раньше, это повтор запроса; ничего не изменилось
-            'duplicate'         => (bool) ($this->duplicate ?? false),
             // остаток после этой операции в хронологии журнала (для документа задним числом — на его дату)
             'balance_after'     => $this->card_after,
             // текущий баланс карты (последняя строка по хронологии)

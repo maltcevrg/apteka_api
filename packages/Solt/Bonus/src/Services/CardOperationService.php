@@ -49,8 +49,8 @@ class CardOperationService implements CardOperationInterface{
             // содержать много карт и несколько юрлиц (бонусы делятся по процентам).
             $dup = CardOperation::findDuplicate( (int) $card->id, $pharmacy?->id, $legalEntity?->id, (string) $data['document_date'], (string) $data['document_number'], (string) $data['document_type'], (int) $data['action'] );
             if( $dup ){
-                $dup->setAttribute('duplicate', true);
-                return new CardOperationResource( $dup );
+                // Документ уже записан — повтор отклоняем, но сообщаем id и текущий баланс.
+                throw new \Solt\Bonus\Exceptions\DuplicateOperationException( $dup );
             }
 
             // Баланс может уходить в минус: ограничений по остатку нет,
@@ -84,9 +84,15 @@ class CardOperationService implements CardOperationInterface{
             }
             $original = CardOperation::findByRequisites( $short_code, $document_number, $document_type, $pharmacy_number );
             if( empty( $original ) ){
-                // Повтор отмены: документ уже погашен сторно — отвечаем успехом, второй раз не сторнируем.
+                // Повтор отмены: документ уже погашен сторно — ошибка «уже отменено», второй раз не сторнируем.
                 $gone = CardOperation::findByRequisites( $short_code, $document_number, $document_type, $pharmacy_number, true );
-                return $gone && $gone->deleted_at && CardOperation::where('parent_id', $gone->id)->exists();
+                if( $gone && $gone->deleted_at ){
+                    $storno = CardOperation::where('parent_id', $gone->id)->first();
+                    if( $storno ){
+                        throw new \Solt\Bonus\Exceptions\DuplicateOperationException( $storno, 'Документ уже отменён' );
+                    }
+                }
+                return false;
             }
             // Сторно всегда на полную сумму — баланс может стать отрицательным.
             $amount = -1 * (float) $original->amount;
