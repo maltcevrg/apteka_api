@@ -94,6 +94,6 @@ class FindTest extends TestCase
         $this->deleteJson(route('api.bonus.card.delete', $card->short_code));
 
         $this->postJson(route('api.bonus.find'), $payload)
-            ->assertStatus(202);
+            ->assertStatus(404);
     }
 }

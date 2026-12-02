@@ -102,7 +102,7 @@ class OfflineTest extends TestCase
         $this->postJson(route('api.bonus.increase.store'), $this->payload('100'))->assertStatus(201);
         $this->card->delete();
         $this->postJson(route('api.bonus.decrease.store'), $this->payload('-10'))
-            ->assertStatus(202)->assertJson(['message' => 'Карта не найдена или не действует']);
+            ->assertStatus(409)->assertJson(['message' => 'Карта не найдена или не действует']);
     }
 
     /**

@@ -32,7 +32,7 @@ class PharmacyController extends Controller{
     function get( String $number ){
         $pharmacy_item = $this->pharmacy_service->getItem( $number );
         if( $pharmacy_item === false ){
-            return response(['message' => 'Аптека не найдена'], 202);
+            return response(['message' => 'Аптека не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         return response($pharmacy_item->toJson(), 200);
     }
@@ -56,11 +56,11 @@ class PharmacyController extends Controller{
     function update( String $number, UpdateRequest $request ){
         $pharmacy_item = $this->pharmacy_service->getItem( $number );
         if( $pharmacy_item === false ){
-            return response(['message' => 'Аптека не найдена'], 202);
+            return response(['message' => 'Аптека не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         $updated_pharmacy_item = $this->pharmacy_service->update( $pharmacy_item->id, $request->all() );
         if( $updated_pharmacy_item === false ){
-            return response(['message' => 'Не удалось обновить данные аптеки'], 202);
+            return response(['message' => 'Не удалось обновить данные аптеки', 'error' => 'NOT_PERFORMED'], 409);
         }
         return response($updated_pharmacy_item->toJson(), 200);
     }
@@ -74,11 +74,11 @@ class PharmacyController extends Controller{
     function updateLegalEntity( String $number, UpdateLegalEntityRequest $request ){
         $pharmacy_item = $this->pharmacy_service->getItem( $number );
         if( $pharmacy_item === false ){
-            return response(['message' => 'Аптека не найдена'], 202);
+            return response(['message' => 'Аптека не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         $updated_pharmacy_item = $this->pharmacy_service->updateLegalEntity( $pharmacy_item->id, $request->get('legal_entity') );
         if( $updated_pharmacy_item === false ){
-            return response(['message' => 'Не удалось обновить данные об юр. лице у аптеки'], 202);
+            return response(['message' => 'Не удалось обновить данные об юр. лице у аптеки', 'error' => 'NOT_PERFORMED'], 409);
         }
         return response($updated_pharmacy_item->toJson(), 200);
     }
@@ -91,12 +91,12 @@ class PharmacyController extends Controller{
     function delete( String $number ){
         $pharmacy_item = $this->pharmacy_service->getItem( $number );
         if( $pharmacy_item === false ){
-            return response(['message' => 'Аптека не найдена'], 202);
+            return response(['message' => 'Аптека не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         $delete_pharmacy_result = $this->pharmacy_service->delete( $pharmacy_item->id );
         if( $delete_pharmacy_result ){
             return response(['message' => 'Юо. лицо успешно удалено'], 204);
         }
-        return response(['message' => 'Не удалось удалить юр. лицо'], 202);
+        return response(['message' => 'Не удалось удалить юр. лицо', 'error' => 'NOT_PERFORMED'], 409);
     }
 }

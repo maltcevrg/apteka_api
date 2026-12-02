@@ -45,6 +45,6 @@ class DeleteTest extends TestCase
         );
 
         $this->deleteJson(route('api.bonus.card.delete', '1234'))
-            ->assertStatus(202);
+            ->assertStatus(404);
     }
 }

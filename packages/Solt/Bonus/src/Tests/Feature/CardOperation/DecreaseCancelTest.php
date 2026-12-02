@@ -64,7 +64,7 @@ class DecreaseCancelTest extends TestCase
         ];
 
         $this->postJson(route('api.bonus.decrease.cancel'), $payload)
-            ->assertStatus(202);
+            ->assertStatus(409);
     }
 
     /**
