@@ -33,7 +33,7 @@ class CardController extends Controller{
     function get( String $short_code ){
         $card_item = $this->card_service->getItem( $short_code );
         if( $card_item === false ){
-            return response(['message' => 'Карта не найдена'], 202);
+            return response(['message' => 'Карта не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         return response($card_item->toJson(), 200);
     }
@@ -58,7 +58,7 @@ class CardController extends Controller{
     function update( String $short_code, UpdateRequest $request ){
         $updated_card_item = $this->card_service->update( $short_code, $request->all() );
         if( $updated_card_item === false ){
-            return response(['message' => 'Не удалось обновить данные карты'], 202);
+            return response(['message' => 'Не удалось обновить данные карты', 'error' => 'NOT_PERFORMED'], 409);
         }
         return response($updated_card_item->toJson(), 200);
     }
@@ -73,7 +73,7 @@ class CardController extends Controller{
         if( $delete_card_result ){
             return response(['message' => 'Карта успешно удалена'], 204);
         }
-        return response(['message' => 'Не удалось удалить карту'], 202);
+        return response(['message' => 'Карта не найдена', 'error' => 'NOT_FOUND'], 404);
     }
 
     /**
@@ -84,7 +84,7 @@ class CardController extends Controller{
     function balance( String $short_code ){
         $card_balance_result = $this->card_service->getBalance( $short_code );
         if( $card_balance_result === false ){
-            return response(['message' => 'Карта не найдена'], 202);
+            return response(['message' => 'Карта не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         return response(['balance' => $card_balance_result], 200);
     }
@@ -97,7 +97,7 @@ class CardController extends Controller{
     function increase( IncreaseRequest $request ){
         $new_card_operation = $this->card_operation_service->store( $request->all() );
         if( $new_card_operation === false ){
-            return response(['message' => 'Карта не найдена или не действует'], 202);
+            return response(['message' => 'Карта не найдена или не действует', 'error' => 'NOT_FOUND'], 404);
         }
         return response($new_card_operation->toJson(), 201);
     }
@@ -110,7 +110,7 @@ class CardController extends Controller{
     function increaseReturn( IncreaseReturnRequest $request ){
         $new_card_operation = $this->card_operation_service->store( $request->all() );
         if( $new_card_operation === false ){
-            return response(['message' => 'Карта не найдена или не действует'], 202);
+            return response(['message' => 'Карта не найдена или не действует', 'error' => 'NOT_FOUND'], 404);
         }
         return response($new_card_operation->toJson(), 201);
     }
@@ -125,7 +125,7 @@ class CardController extends Controller{
         if( $cancel_card_operation ){
             return response(['message' => 'Операция успешно отменена'], 204);
         }
-        return response(['message' => 'Не удалось отменить операцию'], 202);
+        return response(['message' => 'Не удалось отменить операцию: документ не найден или карта не действует', 'error' => 'NOT_PERFORMED'], 409);
     }
 
     /**
@@ -136,7 +136,7 @@ class CardController extends Controller{
     function decrease( DecreaseRequest $request ){
         $new_card_operation = $this->card_operation_service->store( $request->all() );
         if( $new_card_operation === false ){
-            return response(['message' => 'Карта не найдена или не действует'], 202);
+            return response(['message' => 'Карта не найдена или не действует', 'error' => 'NOT_FOUND'], 404);
         }
         return response($new_card_operation->toJson(), 201);
     }
@@ -149,7 +149,7 @@ class CardController extends Controller{
     function decreaseReturn( DecreaseReturnRequest $request ){
         $new_card_operation = $this->card_operation_service->store( $request->all() );
         if( $new_card_operation === false ){
-            return response(['message' => 'Карта не найдена или не действует'], 202);
+            return response(['message' => 'Карта не найдена или не действует', 'error' => 'NOT_FOUND'], 404);
         }
         return response($new_card_operation->toJson(), 201);
     }
@@ -168,7 +168,7 @@ class CardController extends Controller{
             $request->input('document_type')
         );
         if( $card_balances_move_result === false ){
-            return response(['message' => 'Ошибка переноса баланса'], 202);
+            return response(['message' => 'Ошибка переноса баланса', 'error' => 'NOT_PERFORMED'], 409);
         }
         return response(['message' => 'Баланс успешно перенесен'], 200);
     }
@@ -181,7 +181,7 @@ class CardController extends Controller{
     function find( FindRequest $request ){
         $card = $this->card_service->findItem( $request->all() );
         if( $card === false ){
-            return response(['message' => 'Карта не найдена'], 202);
+            return response(['message' => 'Карта не найдена', 'error' => 'NOT_FOUND'], 404);
         }
         return response($card->toJson(), 200);
     }

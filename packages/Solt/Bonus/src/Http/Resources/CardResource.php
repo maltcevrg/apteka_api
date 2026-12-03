@@ -22,11 +22,11 @@ class CardResource extends JsonResource
             'firstname'         => $this->firstname,
             'name'              => $this->name,
             'lastname'          => $this->lastname,
-            'birthdate'         => Carbon::parse($this->birthdate)->format('d.m.Y'),
+            'birthdate'         => $this->birthdate ? Carbon::parse($this->birthdate)->format('d.m.Y') : null,
             'email'             => $this->email,
             'phone'             => $this->phone,
             'city'              => $this->city,
-            'gender'            => Card::$genders[$this->gender],
+            'gender'            => Card::$genders[$this->gender] ?? null,
             'newsletter_agree'  => (Bool)$this->newsletter_agree,
             'guid'              => $this->guid,
             'status'            => Card::$statuses[$this->status]

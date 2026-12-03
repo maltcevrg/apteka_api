@@ -64,6 +64,6 @@ class GetTest extends TestCase
         $card = Card::factory()->create();
 
         $this->getJson(route('api.bonus.card.get', fake()->bothify('????#####')))
-            ->assertStatus(202);
+            ->assertStatus(404);
     }
 }

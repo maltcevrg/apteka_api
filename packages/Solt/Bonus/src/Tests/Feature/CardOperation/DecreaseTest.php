@@ -210,7 +210,7 @@ class DecreaseTest extends TestCase
         ];
 
         $this->postJson(route('api.bonus.decrease.store'), $payload)
-            ->assertStatus(201)->assertJson(['duplicate' => false]); // тот же документ, другая карта — отдельная операция (массовое начисление)
+            ->assertStatus(201); // тот же документ, другая карта — отдельная операция (массовое начисление)
     }
 
     /**

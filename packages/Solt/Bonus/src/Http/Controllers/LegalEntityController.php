@@ -32,7 +32,7 @@ class LegalEntityController extends Controller{
     function get( String $inn ){
         $legal_entity_item = $this->legal_entity_service->getItem( $inn );
         if( $legal_entity_item === false ){
-            return response(['message' => 'Юр. лицо не найдено'], 202);
+            return response(['message' => 'Юр. лицо не найдено', 'error' => 'NOT_FOUND'], 404);
         }
         return response($legal_entity_item->toJson(), 200);
     }
@@ -56,11 +56,11 @@ class LegalEntityController extends Controller{
     function update( String $inn, UpdateRequest $request ){
         $legal_entity_item = $this->legal_entity_service->getItem( $inn );
         if( $legal_entity_item === false ){
-            return response(['message' => 'Юр. лицо не найдено'], 202);
+            return response(['message' => 'Юр. лицо не найдено', 'error' => 'NOT_FOUND'], 404);
         }
         $updated_legal_entity_item = $this->legal_entity_service->update( $legal_entity_item->id, $request->all() );
         if( $updated_legal_entity_item === false ){
-            return response(['message' => 'Не удалось обновить данные юр. лица'], 202);
+            return response(['message' => 'Не удалось обновить данные юр. лица', 'error' => 'NOT_PERFORMED'], 409);
         }
         return response($updated_legal_entity_item->toJson(), 200);
     }
@@ -73,12 +73,12 @@ class LegalEntityController extends Controller{
     function delete( String $inn ){
         $legal_entity_item = $this->legal_entity_service->getItem( $inn );
         if( $legal_entity_item === false ){
-            return response(['message' => 'Юр. лицо не найдено'], 202);
+            return response(['message' => 'Юр. лицо не найдено', 'error' => 'NOT_FOUND'], 404);
         }
         $delete_legal_entity_result = $this->legal_entity_service->delete( $legal_entity_item->id );
         if( $delete_legal_entity_result ){
             return response(['message' => 'Юо. лицо успешно удалено'], 204);
         }
-        return response(['message' => 'Не удалось удалить юр. лицо'], 202);
+        return response(['message' => 'Не удалось удалить юр. лицо', 'error' => 'NOT_PERFORMED'], 409);
     }
 }

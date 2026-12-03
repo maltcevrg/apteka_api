@@ -127,6 +127,6 @@ class UpdateTest extends TestCase
         ];
 
         $this->putJson(route('api.bonus.pharmacy.update.legal-entity', $pharmacy->number), $payload )
-            ->assertStatus(202);
+            ->assertStatus(409);
     }
 }

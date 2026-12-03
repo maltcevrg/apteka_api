@@ -68,7 +68,7 @@ class GetBalanceTest extends TestCase
         $bonus_balance_item = CardOperation::factory()->credit()->create();
 
         $this->getJson( route('api.bonus.balance.get', fake()->bothify('????#####')) )
-            ->assertStatus(202);
+            ->assertStatus(404);
     }
 
      /**
