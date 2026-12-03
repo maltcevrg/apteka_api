@@ -135,13 +135,13 @@ class CreateTest extends TestCase
             'name'       => 'Попкова',
             'firstname'  => 'Светлана',
             'lastname'   => null,
-            'birthdate'  => null,
+            'birthdate'  => '',
             'phone'      => '',
             'guid'       => 'f3b1-1c',
             'status'     => 0,
         ];
         $this->postJson(route('api.bonus.card.store'), $payload)->assertStatus(201)
-            ->assertJson(['short_code' => 'DISN55071', 'name' => 'Попкова', 'guid' => 'f3b1-1c']);
+            ->assertJson(['short_code' => 'DISN55071', 'name' => 'Попкова', 'guid' => 'f3b1-1c', 'birthdate' => null, 'lastname' => null]);
         $this->assertDatabaseHas('cards', ['short_code' => 'DISN55071', 'lastname' => null, 'birthdate' => null, 'phone' => null, 'gender' => 0]);
 
         // без обязательных — отказ
@@ -150,6 +150,7 @@ class CreateTest extends TestCase
 
         // обновление: пустое отчество и дата рождения принимаются
         $this->putJson(route('api.bonus.card.update', 'DISN55071'), ['short_code' => 'DISN55071', 'lastname' => '', 'birthdate' => null, 'city' => 'Омск'])
-            ->assertStatus(200)->assertJson(['city' => 'Омск']);
+            ->assertStatus(200)->assertJson(['city' => 'Омск', 'birthdate' => null]);
+        $this->getJson(route('api.bonus.card.get', 'DISN55071'))->assertStatus(200)->assertJson(['birthdate' => null]);
     }
 }
