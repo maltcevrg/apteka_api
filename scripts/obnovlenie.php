@@ -16,6 +16,7 @@
  *       чтобы стереть базу с тестовыми операциями — добавить &force=1.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&import=1
  *     — загрузить справочники и карты с остатками из database/import (bonus:import).
+ *       Обязательно &date=ГГГГ-ММ-ДД (дата документа «Ввод остатков»); &dir=папка — другая папка.
  *       &date=2026-12-31 — дата документа «Ввод остатков» (иначе сегодня).
  *       Можно сочетать: &fresh=1&force=1&import=1 — чистая база с тестовыми данными.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&admin=логин
@@ -148,7 +149,8 @@ if (!empty($_GET['schedule'])) {
         $run('route:cache');
         $run('event:cache');
         if (!empty($_GET['import'])) {
-            $run('bonus:import');
+            // тестовые данные из репозитория
+            $run('bonus:import', ['dir' => $root . '/packages/Solt/Bonus/src/Tests/fixtures/import']);
         }
     }
 } elseif (!empty($_GET['rebuild'])) {
@@ -222,8 +224,22 @@ if (!empty($_GET['schedule'])) {
     $run('event:cache');
     $run('view:clear');
 } elseif (!empty($_GET['import'])) {
-    // &date=2026-12-31 — дата документа «Ввод остатков» (по умолчанию сегодня)
-    $run('bonus:import', !empty($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['date']) ? ['--date' => (string) $_GET['date']] : []);
+    // &date=2026-12-31 — дата документа «Ввод остатков» (обязательна);
+    // &dir=папка — откуда брать CSV (относительно корня проекта; по умолчанию database/import)
+    $date = (string) ($_GET['date'] ?? '');
+    $dir  = $root . '/' . trim((string) ($_GET['dir'] ?? 'database/import'), '/');
+    $files = array_map('basename', glob($dir . '/*.csv') ?: []);
+    echo "Папка импорта: {$dir}\n";
+    echo $files ? "Файлы: " . implode(', ', $files) . "\n\n" : "Файлов *.csv нет\n\n";
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        $ok = false;
+        echo "ОШИБКА: укажите дату документа «Ввод остатков»: &date=ГГГГ-ММ-ДД (например &date=2026-12-31)\n\n";
+    } elseif (!array_filter($files, fn ($f) => str_starts_with($f, 'cards_'))) {
+        $ok = false;
+        echo "ОШИБКА: в папке нет файлов cards_<ИНН>.csv — положите файл остатков (например cards_5445108738.csv)\n\n";
+    } else {
+        $run('bonus:import', ['dir' => $dir, '--date' => $date]);
+    }
 } elseif (!empty($_GET['admin'])) {
     $run('migrate', ['--force' => true]);
     $params = ['login' => (string) $_GET['admin']];

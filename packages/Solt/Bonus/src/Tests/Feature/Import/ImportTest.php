@@ -148,7 +148,7 @@ class ImportTest extends TestCase
 
     public function test_bundled_import_files_are_consistent()
     {
-        $this->artisan('bonus:import')->assertExitCode(0);
+        $this->artisan('bonus:import', ['dir' => dirname(__DIR__, 2) . '/fixtures/import'])->assertExitCode(0);
 
         $this->assertEquals(6, LegalEntity::count());
         $this->assertEquals(40, Pharmacy::count());
