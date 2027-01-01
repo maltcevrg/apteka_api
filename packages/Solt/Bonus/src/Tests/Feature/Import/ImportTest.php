@@ -89,6 +89,9 @@ class ImportTest extends TestCase
         // старые движения 2025 года и новые 2026-го (записаны «сегодня», важна дата документа)
         LedgerService::append($card, $le, null, CardOperation::$decreser_action, -50, ['document_date' => '2025-12-20', 'document_number' => 'A1', 'document_type' => 'Чек']);
         $old = LedgerService::append($card, $le, null, CardOperation::$decreser_action, -10, ['document_date' => '2025-12-30', 'document_number' => 'A2', 'document_type' => 'Чек']);
+        // сторно внутри старого периода (родитель и сторно удаляются вместе, порядок важен для внешнего ключа)
+        $old0 = LedgerService::append($card, $le, null, CardOperation::$decreser_action, -7, ['document_date' => '2025-12-21', 'document_number' => 'A0', 'document_type' => 'Чек']);
+        LedgerService::append($card, $le, null, CardOperation::$cancel_action, 7, ['document_date' => '2025-12-22', 'document_number' => 'A0', 'document_type' => 'Сторно'], $old0);
         $new = LedgerService::append($card, $le, null, CardOperation::$increase_action, 20, ['document_date' => '2026-01-03', 'document_number' => 'B1', 'document_type' => 'Чек']);
         // сторно декабрьского чека, сделанное в январе — уходит вместе с ним
         LedgerService::append($card, $le, null, CardOperation::$cancel_action, 10, ['document_date' => '2026-01-04', 'document_number' => 'A2', 'document_type' => 'Сторно'], $old);

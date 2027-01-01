@@ -255,28 +255,33 @@ class LedgerService
     public static function purgeBefore(string $date): array
     {
         $date = substr($date, 0, 10);
-        return DB::transaction(function () use ($date) {
-            $base = CardOperation::where('document_date', '<', $date);
-            $ids = (clone $base)->pluck('id');
-            $cardIds = (clone $base)->distinct()->pluck('card_id')->all();
-            $children = CardOperation::whereIn('parent_id', $ids)->pluck('id');
-            $childCards = CardOperation::whereIn('id', $children)->distinct()->pluck('card_id')->all();
+        @set_time_limit(0);
+        $cards = DB::transaction(function () use ($date) {
+            // Карты к пересчёту: с операциями до даты и со сторно таких операций.
+            $cards = CardOperation::where('document_date', '<', $date)->distinct()->pluck('card_id')
+                ->merge(CardOperation::whereIn('parent_id', fn ($q) => $q->select('id')->from('card_operations')->where('document_date', '<', $date))->distinct()->pluck('card_id'))
+                ->unique()->values()->all();
+
             // Удаление физическое: deleted_at у операций означает «погашена сторно»,
             // а не удаление, и такие строки продолжают входить в остаток.
-            // Сначала сторно (ссылаются на parent_id), потом сами операции.
-            $n = 0;
-            foreach ($children->chunk(1000) as $chunk) {
-                $n += CardOperation::whereIn('id', $chunk->all())->delete();
-            }
-            foreach ($ids->chunk(1000) as $chunk) {
-                $n += CardOperation::whereIn('id', $chunk->all())->delete();
-            }
-            $cards = array_values(array_unique(array_merge($cardIds, $childCards)));
-            foreach ($cards as $cardId) {
+            // Порядок важен из-за внешнего ключа parent_id: сначала все сторно,
+            // ссылающиеся на удаляемые операции (любой даты), потом сами операции.
+            $n = DB::table('card_operations')->whereIn('parent_id', function ($q) use ($date) {
+                $q->select('id')->from(DB::raw('(select id from card_operations where document_date < ' . DB::getPdo()->quote($date) . ') as old'));
+            })->delete();
+            $n += DB::table('card_operations')->where('document_date', '<', $date)->delete();
+
+            return ['cards' => $cards, 'operations' => $n];
+        });
+
+        // Пересчёт — по карте в своей транзакции, чтобы не держать одну гигантскую.
+        foreach ($cards['cards'] as $cardId) {
+            DB::transaction(function () use ($cardId) {
                 Card::withTrashed()->lockForUpdate()->find($cardId);
                 self::rebuildCard((int) $cardId);
-            }
-            return ['operations' => $n, 'cards' => count($cards), 'date' => $date];
-        });
+            });
+        }
+
+        return ['operations' => $cards['operations'], 'cards' => count($cards['cards']), 'date' => $date];
     }
 }
