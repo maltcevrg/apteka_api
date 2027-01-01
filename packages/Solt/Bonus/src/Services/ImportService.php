@@ -121,7 +121,9 @@ class ImportService
     {
         $h = fopen($file, 'r');
         $header = null;
+        $lineNo = 0;
         while (($line = fgets($h)) !== false) {
+            $lineNo++;
             $line = rtrim($line, "\r\n");
             if ($line === '') {
                 continue;
@@ -137,6 +139,14 @@ class ImportService
                     $key = mb_strtolower($c);
                     $header[] = self::HEADERS[$key] ?? $key;
                 }
+                continue;
+            }
+            // Битая строка (перевод строки внутри поля, обрезанная запись):
+            // колонок меньше, чем в заголовке, — такую строку нельзя разобрать.
+            $need = count($header) - (end($header) === '' ? 1 : 0);
+            $have = count($cols) - (end($cols) === '' && count($cols) > 1 ? 1 : 0);
+            if ($have < $need) {
+                $this->stats['skipped'][] = $this->displayName($file) . ", строка {$lineNo}: битая запись (" . mb_strimwidth($line, 0, 60, '…') . ") — пропущена";
                 continue;
             }
             $cols = array_pad(array_slice($cols, 0, count($header)), count($header), '');
@@ -206,6 +216,10 @@ class ImportService
             $card->city             = ($r['city'] ?? '') !== '' ? $r['city'] : null;
             $card->gender           = (int) ($r['gender'] ?? 0);
             $card->newsletter_agree = (int) ($r['newsletter_agree'] ?? 0);
+            if (!ctype_digit((string) ($r['status'] ?? '0')) || strlen((string) $r['status']) > 3) {
+                $this->stats['skipped'][] = $this->displayName($file) . ": карта {$code}: некорректный статус «{$r['status']}» — пропущена";
+                continue;
+            }
             $card->status           = (int) ($r['status'] ?? 0);
             $card->guid             = ($r['guid'] ?? '') !== '' ? $r['guid'] : null;
             $card->deleted_at       = null;
