@@ -237,9 +237,9 @@ if (!empty($_GET['schedule'])) {
     } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
         $ok = false;
         echo "ОШИБКА: укажите дату документа «Ввод остатков»: &date=ГГГГ-ММ-ДД (например &date=2026-12-31)\n\n";
-    } elseif (!array_filter($files, fn ($f) => str_starts_with($f, 'cards_'))) {
+    } elseif (!array_filter($files, fn ($f) => !in_array(mb_strtolower($f), ['legal_entities.csv', 'pharmacies.csv'], true))) {
         $ok = false;
-        echo "ОШИБКА: в папке нет файлов cards_<ИНН>.csv — положите файл остатков (например cards_5445108738.csv)\n\n";
+        echo "ОШИБКА: в папке нет файла карт — положите выгрузку 1С (имя с ИНН, например Бонусы5445108738.csv или cards_5445108738.csv)\n\n";
     } else {
         $run('bonus:import', ['dir' => $dir, '--date' => $date]);
     }
