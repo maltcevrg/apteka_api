@@ -39,6 +39,12 @@ class ImportService
     /** @var array<string,string> путь => отображаемое имя */
     private array $names = [];
 
+    /** Сколько карт записывается в одной транзакции (большие файлы грузятся частями). */
+    public const CHUNK = 500;
+
+    /** Вызывается после каждой записанной порции карт: fn(string $message). */
+    public ?\Closure $progress = null;
+
     public function __construct()
     {
         $this->reset();
@@ -80,17 +86,23 @@ class ImportService
         $this->names = $names;
         $date = $date ? Carbon::parse($date)->format('Y-m-d') : now()->format('Y-m-d');
 
-        DB::transaction(function () use ($legalEntitiesFile, $pharmaciesFile, $cardFiles, $date) {
+        @set_time_limit(0);
+        @ignore_user_abort(true);
+
+        DB::transaction(function () use ($legalEntitiesFile, $pharmaciesFile) {
             if ($legalEntitiesFile) {
                 $this->importLegalEntities($legalEntitiesFile);
             }
             if ($pharmaciesFile) {
                 $this->importPharmacies($pharmaciesFile);
             }
-            foreach ($cardFiles as $inn => $file) {
-                $this->importCards($file, (string) $inn, $date);
-            }
         });
+        // Карты — порциями в отдельных транзакциях: файл на десятки тысяч строк
+        // не влезает в один запрос, а повторная загрузка безопасна (идемпотентна),
+        // поэтому при сбое уже записанные порции не теряются.
+        foreach ($cardFiles as $inn => $file) {
+            $this->importCards($file, (string) $inn, $date);
+        }
 
         return $this->stats;
     }
@@ -199,11 +211,43 @@ class ImportService
             return;
         }
         $n = 0;
-        foreach ($this->rows($file) as $r) {
-            $code = $r['short_code'] ?? '';
-            if ($code === '') {
-                continue;
+        $inTx = false;
+        try {
+            foreach ($this->rows($file) as $r) {
+                $code = $r['short_code'] ?? '';
+                if ($code === '') {
+                    continue;
+                }
+                if (!$inTx) {
+                    DB::beginTransaction();
+                    $inTx = true;
+                }
+                $this->importCard($r, $code, $file, $le, $date);
+                $n++;
+                if ($n % self::CHUNK === 0) {
+                    DB::commit();
+                    $inTx = false;
+                    if ($this->progress) {
+                        ($this->progress)($this->displayName($file) . ": записано карт {$n}…");
+                    }
+                }
             }
+            if ($inTx) {
+                DB::commit();
+            }
+        } catch (\Throwable $e) {
+            if ($inTx) {
+                DB::rollBack();
+            }
+            $done = intdiv($n, self::CHUNK) * self::CHUNK;
+            throw new \RuntimeException($this->displayName($file) . ": сбой после {$done} записанных карт (повторная загрузка файла продолжит с того же места): " . $e->getMessage(), 0, $e);
+        }
+        $this->stats['log'][] = $this->displayName($file) . " (ИНН {$inn}): {$n} карт";
+    }
+
+    private function importCard(array $r, string $code, string $file, LegalEntity $le, string $date): void
+    {
+        {
             $card = Card::withTrashed()->firstOrNew(['short_code' => $code]);
             // В выгрузке 1С колонки идут Фамилия;Имя;Отчество, но подписаны
             // firstname;name;lastname. У нас (как и в API 1С) name = фамилия,
@@ -218,7 +262,7 @@ class ImportService
             $card->newsletter_agree = (int) ($r['newsletter_agree'] ?? 0);
             if (!ctype_digit((string) ($r['status'] ?? '0')) || strlen((string) $r['status']) > 3) {
                 $this->stats['skipped'][] = $this->displayName($file) . ": карта {$code}: некорректный статус «{$r['status']}» — пропущена";
-                continue;
+                return;
             }
             $card->status           = (int) ($r['status'] ?? 0);
             $card->guid             = ($r['guid'] ?? '') !== '' ? $r['guid'] : null;
@@ -228,7 +272,6 @@ class ImportService
             }
             $card->save();
             $this->stats['cards']++;
-            $n++;
 
             $balance = (float) str_replace(',', '.', $r['balance'] ?? '0');
             if (abs($balance) >= 0.005 && !CardOperation::where('card_id', $card->id)->where('document_type', self::OPENING_DOCUMENT_TYPE)->exists()) {
@@ -240,7 +283,6 @@ class ImportService
                 $this->stats['openings']++;
             }
         }
-        $this->stats['log'][] = $this->displayName($file) . " (ИНН {$inn}): {$n} карт";
     }
 
     private function displayName(string $file): string
