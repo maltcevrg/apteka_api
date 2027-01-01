@@ -61,11 +61,20 @@ class ImportService
     public function importDir(string $dir, ?string $date = null): array
     {
         $dir = rtrim($dir, '/');
+        // Файлы карт: cards_<ИНН>.csv, а также любые *.csv с ИНН в имени
+        // (Бонусы5445108738544501001.csv, Bonusy5445108738_fixed.csv …).
         $cards = [];
-        foreach (glob("{$dir}/cards_*.csv") ?: [] as $file) {
-            if (preg_match('/cards_(\d+)\.csv$/', $file, $m)) {
-                $cards[$m[1]] = $file;
+        foreach (glob("{$dir}/*.{csv,CSV}", GLOB_BRACE) ?: [] as $file) {
+            $base = basename($file);
+            if (in_array(mb_strtolower($base), ['legal_entities.csv', 'pharmacies.csv'], true)) {
+                continue;
             }
+            $inn = self::innFromFilename($base);
+            if ($inn === null) {
+                $this->stats['skipped'][] = "{$base}: в имени файла нет ИНН — пропущен";
+                continue;
+            }
+            $cards[$inn] = $file;
         }
         return $this->import(
             is_file("{$dir}/legal_entities.csv") ? "{$dir}/legal_entities.csv" : null,

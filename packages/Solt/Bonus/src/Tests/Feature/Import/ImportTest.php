@@ -100,6 +100,19 @@ class ImportTest extends TestCase
         $this->assertStringContainsString('строка 3', $broken[0]);
     }
 
+    /** Файл карт в папке может называться как угодно, лишь бы в имени был ИНН. */
+    public function test_import_dir_accepts_1c_file_names()
+    {
+        rename($this->dir . '/cards_544505317704.csv', $this->dir . '/Bonusy544505317704544501001_fixed.csv');
+        file_put_contents($this->dir . '/readme.csv', "a;b\n1;2\n");
+
+        $stats = app(\Solt\Bonus\Services\ImportService::class)->importDir($this->dir, '2026-12-31');
+
+        $this->assertEquals(3, $stats['cards']);
+        $this->assertEquals(3, Card::count());
+        $this->assertTrue((bool) array_filter($stats['skipped'], fn ($m) => str_contains($m, 'readme.csv')));
+    }
+
     /** Очистка движений по дате документа и повторный ввод остатков на конец года. */
     public function test_purge_before_date_and_reimport_opening_balances()
     {
