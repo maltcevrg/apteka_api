@@ -79,6 +79,27 @@ class ImportTest extends TestCase
         $this->assertSame([], LedgerService::checkCard($card->id));
     }
 
+    /** Битая запись (перевод строки внутри кода карты, как в выгрузке 1С) пропускается, остальные грузятся. */
+    public function test_broken_rows_are_skipped_and_reported()
+    {
+        file_put_contents($this->dir . '/cards_544505317704.csv',
+            "short_code;firstname;name;lastname;birthdate;phone;city;gender;newsletter_agree;status;guid;balance;\r\n"
+            . "DISN37905;Григоренко;Марина;Владимировна;25.04.1964;+79130000000;Бердск;1;0;0;1100000644;10.00;\r\n"
+            . "DISN8691K\r\nD;K\r\nD;;;;;Бердск;0;0;0;1100000645;0.00;\r\n"
+            . "DISN8692;;;;;;Бердск;0;0;0;1100000646;5.00;\r\n");
+
+        $stats = app(\Solt\Bonus\Services\ImportService::class)
+            ->import($this->dir . '/legal_entities.csv', $this->dir . '/pharmacies.csv', [$this->dir . '/cards_544505317704.csv'], '2026-12-31');
+
+        $this->assertEquals(2, Card::count());
+        $this->assertEquals(2, $stats['cards']);
+        $this->assertEquals(5.0, Card::where('short_code', 'DISN8692')->first()->getBalance());
+        $this->assertNull(Card::where('short_code', 'D')->first());
+        $broken = array_values(array_filter($stats['skipped'], fn ($m) => str_contains($m, 'битая запись')));
+        $this->assertCount(3, $broken);
+        $this->assertStringContainsString('строка 3', $broken[0]);
+    }
+
     /** Очистка движений по дате документа и повторный ввод остатков на конец года. */
     public function test_purge_before_date_and_reimport_opening_balances()
     {
