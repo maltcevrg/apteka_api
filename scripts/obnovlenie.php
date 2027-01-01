@@ -16,7 +16,8 @@
  *       чтобы стереть базу с тестовыми операциями — добавить &force=1.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&import=1
  *     — загрузить справочники и карты с остатками из database/import (bonus:import).
- *       Обязательно &date=ГГГГ-ММ-ДД (дата документа «Ввод остатков»); &dir=папка — другая папка.
+ *       Обязательно &date=ГГГГ-ММ-ДД (дата документа «Ввод остатков»); &dir=папка — другая папка;
+ *       &import=1&list=1 — только показать, какие файлы будут загружены, ничего не загружая.
  *       &date=2026-12-31 — дата документа «Ввод остатков» (иначе сегодня).
  *       Можно сочетать: &fresh=1&force=1&import=1 — чистая база с тестовыми данными.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&admin=логин
@@ -231,7 +232,9 @@ if (!empty($_GET['schedule'])) {
     $files = array_map('basename', glob($dir . '/*.csv') ?: []);
     echo "Папка импорта: {$dir}\n";
     echo $files ? "Файлы: " . implode(', ', $files) . "\n\n" : "Файлов *.csv нет\n\n";
-    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+    if (!empty($_GET['list'])) {
+        echo "Режим просмотра (&list=1): загрузка не выполнялась.\n\n";
+    } elseif (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
         $ok = false;
         echo "ОШИБКА: укажите дату документа «Ввод остатков»: &date=ГГГГ-ММ-ДД (например &date=2026-12-31)\n\n";
     } elseif (!array_filter($files, fn ($f) => str_starts_with($f, 'cards_'))) {
