@@ -89,7 +89,7 @@ class ImportTest extends TestCase
             . "DISN8692;;;;;;Бердск;0;0;0;1100000646;5.00;\r\n");
 
         $stats = app(\Solt\Bonus\Services\ImportService::class)
-            ->import($this->dir . '/legal_entities.csv', $this->dir . '/pharmacies.csv', [$this->dir . '/cards_544505317704.csv'], '2026-12-31');
+            ->import($this->dir . '/legal_entities.csv', $this->dir . '/pharmacies.csv', ['544505317704' => $this->dir . '/cards_544505317704.csv'], '2026-12-31');
 
         $this->assertEquals(2, Card::count());
         $this->assertEquals(2, $stats['cards']);
