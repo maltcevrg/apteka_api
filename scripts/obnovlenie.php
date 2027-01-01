@@ -16,6 +16,7 @@
  *       чтобы стереть базу с тестовыми операциями — добавить &force=1.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&import=1
  *     — загрузить справочники и карты с остатками из database/import (bonus:import).
+ *       &date=2026-12-31 — дата документа «Ввод остатков» (иначе сегодня).
  *       Можно сочетать: &fresh=1&force=1&import=1 — чистая база с тестовыми данными.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&admin=логин
  *     — создать администратора админ-панели (или сбросить ему пароль):
@@ -212,7 +213,8 @@ if (!empty($_GET['schedule'])) {
     $run('event:cache');
     $run('view:clear');
 } elseif (!empty($_GET['import'])) {
-    $run('bonus:import');
+    // &date=2026-12-31 — дата документа «Ввод остатков» (по умолчанию сегодня)
+    $run('bonus:import', !empty($_GET['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['date']) ? ['--date' => (string) $_GET['date']] : []);
 } elseif (!empty($_GET['admin'])) {
     $run('migrate', ['--force' => true]);
     $params = ['login' => (string) $_GET['admin']];
