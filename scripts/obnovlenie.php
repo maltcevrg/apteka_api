@@ -39,7 +39,8 @@
 
 declare(strict_types=1);
 
-@set_time_limit(600);
+@set_time_limit(0);
+@ignore_user_abort(true);
 @ini_set('memory_limit', '512M');
 header('Content-Type: text/plain; charset=utf-8');
 
@@ -93,6 +94,14 @@ $run = function (string $command, array $params = []) use ($kernel, &$ok): void 
     }
     flush();
 };
+
+// Ход импорта карт выводится по мере записи порций (чтобы nginx не обрывал по тайм-ауту).
+$app->afterResolving(\Solt\Bonus\Services\ImportService::class, function ($svc) {
+    $svc->progress = function (string $msg) {
+        echo $msg . "\n";
+        flush();
+    };
+});
 
 echo "PHP " . PHP_VERSION . ", Laravel " . $app->version() . "\n";
 echo "Папка: {$root}\n\n";

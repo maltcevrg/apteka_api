@@ -53,7 +53,7 @@ class ImportController extends Controller
                 $names
             );
         } catch (\Throwable $e) {
-            return back()->withErrors(array_merge($errors, ['Ошибка загрузки, ничего не записано: ' . $e->getMessage()]));
+            return back()->withErrors(array_merge($errors, ['Ошибка загрузки: ' . $e->getMessage()]));
         }
 
         AdminLog::write('import', implode(', ', array_filter([
