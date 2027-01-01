@@ -2,6 +2,8 @@
 
 namespace Solt\Bonus\Services;
 
+use Illuminate\Support\Facades\DB;
+
 use Solt\Bonus\Models\Card;
 use Solt\Bonus\Models\CardOperation;
 use Solt\Bonus\Models\LegalEntity;
@@ -240,5 +242,36 @@ class LedgerService
         }
 
         return ['changed' => $changed, 'before' => $before, 'after' => $card, 'rows' => $rows];
+    }
+
+    /**
+     * Удалить (мягко) все операции с датой документа раньше $date и пересчитать
+     * остатки оставшихся. Вместе с операцией удаляется и её сторно (даже если оно
+     * датировано позже), иначе остаток «поедет». Дата записи не учитывается —
+     * только дата документа. Используется перед повторным вводом остатков.
+     *
+     * @return array{operations:int, cards:int, date:string}
+     */
+    public static function purgeBefore(string $date): array
+    {
+        $date = substr($date, 0, 10);
+        return DB::transaction(function () use ($date) {
+            $base = CardOperation::where('document_date', '<', $date);
+            $ids = (clone $base)->pluck('id');
+            $cardIds = (clone $base)->distinct()->pluck('card_id')->all();
+            $children = CardOperation::whereIn('parent_id', $ids)->pluck('id');
+            $childCards = CardOperation::whereIn('id', $children)->distinct()->pluck('card_id')->all();
+            $all = $ids->merge($children)->unique()->values();
+            $n = 0;
+            foreach ($all->chunk(1000) as $chunk) {
+                $n += CardOperation::whereIn('id', $chunk)->update(['deleted_at' => now()]);
+            }
+            $cards = array_values(array_unique(array_merge($cardIds, $childCards)));
+            foreach ($cards as $cardId) {
+                Card::withTrashed()->lockForUpdate()->find($cardId);
+                self::rebuildCard((int) $cardId);
+            }
+            return ['operations' => $n, 'cards' => count($cards), 'date' => $date];
+        });
     }
 }
