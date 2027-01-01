@@ -2,6 +2,8 @@
 
 namespace Solt\Bonus\Services;
 
+use Illuminate\Support\Facades\DB;
+
 use Solt\Bonus\Models\Card;
 use Solt\Bonus\Models\CardOperation;
 use Solt\Bonus\Models\LegalEntity;
@@ -240,5 +242,41 @@ class LedgerService
         }
 
         return ['changed' => $changed, 'before' => $before, 'after' => $card, 'rows' => $rows];
+    }
+
+    /**
+     * Удалить (физически) все операции с датой документа раньше $date и пересчитать
+     * остатки оставшихся. Вместе с операцией удаляется и её сторно (даже если оно
+     * датировано позже), иначе остаток «поедет». Дата записи не учитывается —
+     * только дата документа. Используется перед повторным вводом остатков.
+     *
+     * @return array{operations:int, cards:int, date:string}
+     */
+    public static function purgeBefore(string $date): array
+    {
+        $date = substr($date, 0, 10);
+        return DB::transaction(function () use ($date) {
+            $base = CardOperation::where('document_date', '<', $date);
+            $ids = (clone $base)->pluck('id');
+            $cardIds = (clone $base)->distinct()->pluck('card_id')->all();
+            $children = CardOperation::whereIn('parent_id', $ids)->pluck('id');
+            $childCards = CardOperation::whereIn('id', $children)->distinct()->pluck('card_id')->all();
+            // Удаление физическое: deleted_at у операций означает «погашена сторно»,
+            // а не удаление, и такие строки продолжают входить в остаток.
+            // Сначала сторно (ссылаются на parent_id), потом сами операции.
+            $n = 0;
+            foreach ($children->chunk(1000) as $chunk) {
+                $n += CardOperation::whereIn('id', $chunk->all())->delete();
+            }
+            foreach ($ids->chunk(1000) as $chunk) {
+                $n += CardOperation::whereIn('id', $chunk->all())->delete();
+            }
+            $cards = array_values(array_unique(array_merge($cardIds, $childCards)));
+            foreach ($cards as $cardId) {
+                Card::withTrashed()->lockForUpdate()->find($cardId);
+                self::rebuildCard((int) $cardId);
+            }
+            return ['operations' => $n, 'cards' => count($cards), 'date' => $date];
+        });
     }
 }

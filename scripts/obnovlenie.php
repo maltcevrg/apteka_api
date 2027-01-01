@@ -23,6 +23,10 @@
  *       Можно сразу с паролем: &admin=логин&password=пароль (латиница и цифры, от 8 символов).
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&rebuild=1
  *     — пересчитать остатки по суммам у всех карт с разрывами (bonus:ledger-rebuild --all).
+ *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&purge=2026-01-01
+ *     — удалить все движения с датой документа раньше 01.01.2026 (по дате документа,
+ *       не по дате записи) и пересчитать остатки (bonus:purge-before). После этого
+ *       остатки на 31.12.2025 вводятся файлом 1С через панель → Импорт.
  *       https://lek-torg.ru/obnovlenie.php?key=ваш_секрет&repair=1
  *     — восстановить таблицу migrations, если её очистили, а остальные таблицы целы
  *       («Table 'users' already exists»): миграции, чьи таблицы/колонки уже есть,
@@ -140,6 +144,15 @@ if (!empty($_GET['schedule'])) {
 } elseif (!empty($_GET['rebuild'])) {
     $run('bonus:ledger-rebuild', ['--all' => true, '--force' => true]);
     $run('bonus:ledger-check');
+} elseif (!empty($_GET['purge'])) {
+    // Удалить движения с датой документа раньше указанной (напр. &purge=2026-01-01)
+    // и пересчитать остатки. Затем остатки вводятся заново: панель → Импорт, дата 31.12.2025.
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $_GET['purge'])) {
+        echo "Параметр purge должен быть датой ГГГГ-ММ-ДД\n";
+    } else {
+        $run('bonus:purge-before', ['date' => (string) $_GET['purge'], '--force' => true]);
+        $run('bonus:ledger-check');
+    }
 } elseif (!empty($_GET['repair'])) {
     // Таблица migrations пуста/неполна, а структура на месте: помечаем выполненными
     // те миграции, чей результат (таблица или колонка) уже есть в базе.

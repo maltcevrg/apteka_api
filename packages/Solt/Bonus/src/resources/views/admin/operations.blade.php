@@ -64,6 +64,18 @@
       <div class="muted" style="font-size:13px; margin-top:6px;">Список — на момент последней проверки. Истиной при пересчёте считаются суммы операций; балансы карт не меняются.</div>
     </div>
   @endif
+  @if (auth()->user()->isAdmin())
+  <details style="margin-top:12px;">
+    <summary class="muted" style="cursor:pointer;">Очистить движения до даты (перед повторным вводом остатков)</summary>
+    <form method="post" action="{{ route('admin.operations.purge') }}" class="row" style="margin-top:8px; gap:8px; align-items:flex-end;" onsubmit="return confirm('Удалить ВСЕ операции с датой документа раньше указанной и пересчитать остатки оставшихся? Отменить это нельзя.');">
+      @csrf
+      <div class="field"><label>Удалить операции с датой документа раньше</label><input type="date" name="date" value="{{ old('date') }}" required></div>
+      <div class="field"><label>Введите УДАЛИТЬ</label><input type="text" name="confirm" value="" autocomplete="off" required style="width:120px;"></div>
+      <button class="btn danger" type="submit">Удалить и пересчитать</button>
+    </form>
+    <div class="muted" style="font-size:13px; margin-top:6px;">Учитывается дата документа, а не дата записи. Вместе с операцией удаляется её сторно. Затем остатки вводятся заново: <a href="{{ route('admin.import') }}">Импорт</a>, дата документа — день перед выбранной (остаток встанет перед новыми операциями, они пересчитаются от него).</div>
+  </details>
+  @endif
 </div>
 
 <div class="card">

@@ -23,6 +23,7 @@ class BonusServiceProvider extends ServiceProvider
             \Solt\Bonus\Console\LedgerCheckCommand::class,
             \Solt\Bonus\Console\LedgerRebuildCommand::class,
             \Solt\Bonus\Console\ImportCommand::class,
+            \Solt\Bonus\Console\PurgeCommand::class,
             \Solt\Bonus\Console\AdminUserCommand::class,
         ]);
     }

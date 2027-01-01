@@ -49,7 +49,8 @@ class ImportTest extends TestCase
         $this->assertEquals(2, Pharmacy::count(), 'аптека с неизвестным ИНН пропущена');
 
         $card = Card::where('short_code', 'DISN32569')->first();
-        $this->assertEquals('Денисова', $card->firstname);
+        $this->assertEquals('Денисова', $card->name, '2-я колонка — фамилия');
+        $this->assertEquals('Татьяна', $card->firstname);
         $this->assertEquals(298.51, $card->getBalance());
         $this->assertEquals(LegalEntity::where('inn', '544505317704')->value('id'), $card->fresh()->legal_entity_id);
 
@@ -76,6 +77,49 @@ class ImportTest extends TestCase
         $card = Card::where('short_code', 'DISN32569')->first();
         $this->assertEquals(298.51, $card->getBalance());
         $this->assertSame([], LedgerService::checkCard($card->id));
+    }
+
+    /** Очистка движений по дате документа и повторный ввод остатков на конец года. */
+    public function test_purge_before_date_and_reimport_opening_balances()
+    {
+        $this->artisan('bonus:import', ['dir' => $this->dir, '--date' => '2025-11-01'])->assertExitCode(0);
+        $card = Card::where('short_code', 'DISN32569')->first();
+        $le = LegalEntity::where('inn', '544505317704')->first();
+
+        // старые движения 2025 года и новые 2026-го (записаны «сегодня», важна дата документа)
+        LedgerService::append($card, $le, null, CardOperation::$decreser_action, -50, ['document_date' => '2025-12-20', 'document_number' => 'A1', 'document_type' => 'Чек']);
+        $old = LedgerService::append($card, $le, null, CardOperation::$decreser_action, -10, ['document_date' => '2025-12-30', 'document_number' => 'A2', 'document_type' => 'Чек']);
+        $new = LedgerService::append($card, $le, null, CardOperation::$increase_action, 20, ['document_date' => '2026-01-03', 'document_number' => 'B1', 'document_type' => 'Чек']);
+        // сторно декабрьского чека, сделанное в январе — уходит вместе с ним
+        LedgerService::append($card, $le, null, CardOperation::$cancel_action, 10, ['document_date' => '2026-01-04', 'document_number' => 'A2', 'document_type' => 'Сторно'], $old);
+        $this->assertEquals(268.51, $card->getBalance());
+
+        $this->artisan('bonus:purge-before', ['date' => '2026-01-01', '--force' => true])->assertExitCode(0);
+
+        $this->assertEquals(1, CardOperation::count(), 'остался только январский чек');
+        $this->assertEquals(20, $card->getBalance());
+        $this->assertEquals(20, (float) $new->fresh()->card_after, 'остаток пересчитан');
+        $this->assertEquals(0, CardOperation::where('card_id', Card::where('short_code', 'DISN40072')->value('id'))->count());
+
+        // ввод остатков на 31.12.2025 — встаёт перед январскими операциями, они пересчитываются
+        $this->artisan('bonus:import', ['dir' => $this->dir, '--date' => '2025-12-31'])->assertExitCode(0);
+        $this->assertEquals(2, CardOperation::where('card_id', $card->id)->count());
+        $this->assertEquals(318.51, $card->fresh()->getBalance());
+        $this->assertEquals(318.51, (float) $new->fresh()->card_after);
+        $this->assertSame([], LedgerService::checkCard($card->id));
+        $this->assertEquals(6.11, Card::where('short_code', 'DISN40072')->first()->getBalance());
+
+        // повтор импорта остаток не задваивает
+        $this->artisan('bonus:import', ['dir' => $this->dir, '--date' => '2025-12-31'])->assertExitCode(0);
+        $this->assertEquals(318.51, $card->fresh()->getBalance());
+    }
+
+    public function test_inn_from_filename()
+    {
+        $this->assertSame('5445108738', \Solt\Bonus\Services\ImportService::innFromFilename('Бонусы5445108738544501001.csv'), 'ИНН+КПП слитно');
+        $this->assertSame('5445108738', \Solt\Bonus\Services\ImportService::innFromFilename('Бонусы5445108738.csv'));
+        $this->assertSame('544505317704', \Solt\Bonus\Services\ImportService::innFromFilename('cards_544505317704.csv'));
+        $this->assertNull(\Solt\Bonus\Services\ImportService::innFromFilename('cards.csv'));
     }
 
     public function test_bundled_import_files_are_consistent()

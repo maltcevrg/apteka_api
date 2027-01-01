@@ -17,10 +17,12 @@ use Solt\Bonus\Models\Pharmacy;
  *   юрлица   inn;name            | ИНН;Наименование
  *   аптеки   number;name;inn     | НомерАптеки;Наименование;ИНН
  *   карты    short_code;firstname;name;lastname;birthdate;phone;city;gender;newsletter_agree;status;guid;balance
+ *            (2-я колонка — фамилия, 3-я — имя, несмотря на подписи; см. importCards)
  *
  * Остаток карты записывается первой операцией журнала — начислением от юрлица
  * с типом документа «Ввод остатков». Повторная загрузка безопасна: справочники
- * и карты обновляются, остаток вводится только картам без единой операции.
+ * и карты обновляются, остаток вводится только картам, у которых ещё нет
+ * операции «Ввод остатков» (операции после даты ввода пересчитываются от него).
  */
 class ImportService
 {
@@ -98,7 +100,17 @@ class ImportService
      */
     public static function innFromFilename(string $name): ?string
     {
-        return preg_match('/(\d{10,12})\D*\.csv$/iu', $name, $m) ? $m[1] : null;
+        // Первая группа цифр: ИНН (10 или 12), либо ИНН+КПП слитно (10+9).
+        if (!preg_match('/(\d{10,})/u', $name, $m)) {
+            return null;
+        }
+        $d = $m[1];
+        return match (strlen($d)) {
+            10, 12 => $d,
+            19     => substr($d, 0, 10),
+            21     => substr($d, 0, 12),
+            default => strlen($d) > 12 ? substr($d, 0, 10) : null,
+        };
     }
 
     /**
@@ -183,8 +195,11 @@ class ImportService
                 continue;
             }
             $card = Card::withTrashed()->firstOrNew(['short_code' => $code]);
-            $card->firstname        = $r['firstname'] ?? '';
-            $card->name             = $r['name'] ?? '';
+            // В выгрузке 1С колонки идут Фамилия;Имя;Отчество, но подписаны
+            // firstname;name;lastname. У нас (как и в API 1С) name = фамилия,
+            // firstname = имя — поэтому колонки меняются местами.
+            $card->name             = $r['firstname'] ?? '';
+            $card->firstname        = $r['name'] ?? '';
             $card->lastname         = ($r['lastname'] ?? '') !== '' ? $r['lastname'] : null;
             $card->birthdate        = ($r['birthdate'] ?? '') !== '' ? Carbon::parse($r['birthdate'])->format('Y-m-d') : null;
             $card->phone            = ($r['phone'] ?? '') !== '' ? $r['phone'] : null;
@@ -202,7 +217,7 @@ class ImportService
             $n++;
 
             $balance = (float) str_replace(',', '.', $r['balance'] ?? '0');
-            if (abs($balance) >= 0.005 && !CardOperation::where('card_id', $card->id)->exists()) {
+            if (abs($balance) >= 0.005 && !CardOperation::where('card_id', $card->id)->where('document_type', self::OPENING_DOCUMENT_TYPE)->exists()) {
                 LedgerService::append($card, $le, null, CardOperation::$increase_action, $balance, [
                     'document_date'   => $date,
                     'document_number' => 'OPEN-' . substr($code, -7),

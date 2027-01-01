@@ -108,4 +108,23 @@ class OperationController extends Controller
 
         return back()->with('success', 'Пересчитаны остатки по ' . count($fixed) . ' карт(ам). Цепочка целая.');
     }
+
+    /**
+     * Удалить все движения с датой документа раньше указанной (по дате документа,
+     * не по дате записи) и пересчитать остатки. Нужен перед повторным вводом остатков.
+     */
+    public function purge(Request $request)
+    {
+        $data = $request->validate([
+            'date'    => ['required', 'date'],
+            'confirm' => ['required', 'in:УДАЛИТЬ'],
+        ], ['confirm.in' => 'Для подтверждения введите слово УДАЛИТЬ.']);
+        @set_time_limit(0);
+
+        $date = \Carbon\Carbon::parse($data['date'])->format('Y-m-d');
+        $r = LedgerService::purgeBefore($date);
+        AdminLog::write('ledger.purge', 'до ' . $date, $r);
+
+        return back()->with('success', "Удалено операций с датой документа до {$date}: {$r['operations']}; пересчитано карт: {$r['cards']}. Теперь введите остатки: Импорт → файл карт, дата документа — день перед {$date}.");
+    }
 }

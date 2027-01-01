@@ -146,7 +146,8 @@ class AdminPanelTest extends TestCase
         $this->assertDatabaseHas('legal_entities', ['inn' => '5445108738', 'name' => 'ООО "АРТ Фарм"']);
         $this->assertDatabaseHas('pharmacies', ['number' => 39]);
         $card = Card::where('short_code', 'DISN32569')->firstOrFail();
-        $this->assertSame('Денисова', $card->firstname);
+        $this->assertSame('Денисова', $card->name);
+        $this->assertSame('Татьяна', $card->firstname);
         $this->assertEquals(298.51, $card->getBalance());
         $this->assertSame('2026-11-30', CardOperation::where('card_id', $card->id)->value('document_date'));
         $this->assertSame(0, CardOperation::where('card_id', Card::where('short_code', 'DISN00000')->value('id'))->count());
@@ -154,6 +155,25 @@ class AdminPanelTest extends TestCase
         // повторная загрузка не задваивает остатки
         $this->actingAs($user)->post('/admin/import', ['cards' => [$cards]])->assertOk();
         $this->assertSame(1, CardOperation::count());
+    }
+
+    public function test_purge_operations_before_date_requires_confirmation_word()
+    {
+        $user = $this->admin();
+        $card = Card::factory()->create();
+        $le = \Solt\Bonus\Models\LegalEntity::factory()->create();
+        \Solt\Bonus\Services\LedgerService::append($card, $le, null, CardOperation::$increase_action, 100, ['document_date' => '2025-12-31', 'document_number' => '1', 'document_type' => 'Чек']);
+        \Solt\Bonus\Services\LedgerService::append($card, $le, null, CardOperation::$increase_action, 5, ['document_date' => '2026-01-01', 'document_number' => '2', 'document_type' => 'Чек']);
+
+        $this->actingAs($user)->from('/admin/operations')->post('/admin/operations/purge', ['date' => '2026-01-01', 'confirm' => 'нет'])
+            ->assertRedirect('/admin/operations')->assertSessionHasErrors('confirm');
+        $this->assertSame(2, CardOperation::count());
+
+        $this->actingAs($user)->from('/admin/operations')->post('/admin/operations/purge', ['date' => '2026-01-01', 'confirm' => 'УДАЛИТЬ'])
+            ->assertRedirect('/admin/operations')->assertSessionHas('success');
+        $this->assertSame(1, CardOperation::count());
+        $this->assertEquals(5, $card->getBalance());
+        $this->assertDatabaseHas('admin_logs', ['action' => 'ledger.purge']);
     }
 
     public function test_import_without_files_or_unknown_inn()
