@@ -245,7 +245,7 @@ class LedgerService
     }
 
     /**
-     * Удалить (мягко) все операции с датой документа раньше $date и пересчитать
+     * Удалить (физически) все операции с датой документа раньше $date и пересчитать
      * остатки оставшихся. Вместе с операцией удаляется и её сторно (даже если оно
      * датировано позже), иначе остаток «поедет». Дата записи не учитывается —
      * только дата документа. Используется перед повторным вводом остатков.
@@ -261,10 +261,15 @@ class LedgerService
             $cardIds = (clone $base)->distinct()->pluck('card_id')->all();
             $children = CardOperation::whereIn('parent_id', $ids)->pluck('id');
             $childCards = CardOperation::whereIn('id', $children)->distinct()->pluck('card_id')->all();
-            $all = $ids->merge($children)->unique()->values();
+            // Удаление физическое: deleted_at у операций означает «погашена сторно»,
+            // а не удаление, и такие строки продолжают входить в остаток.
+            // Сначала сторно (ссылаются на parent_id), потом сами операции.
             $n = 0;
-            foreach ($all->chunk(1000) as $chunk) {
-                $n += CardOperation::whereIn('id', $chunk)->update(['deleted_at' => now()]);
+            foreach ($children->chunk(1000) as $chunk) {
+                $n += CardOperation::whereIn('id', $chunk->all())->delete();
+            }
+            foreach ($ids->chunk(1000) as $chunk) {
+                $n += CardOperation::whereIn('id', $chunk->all())->delete();
             }
             $cards = array_values(array_unique(array_merge($cardIds, $childCards)));
             foreach ($cards as $cardId) {

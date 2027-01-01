@@ -87,8 +87,8 @@ class ImportTest extends TestCase
         $le = LegalEntity::where('inn', '544505317704')->first();
 
         // старые движения 2025 года и новые 2026-го (записаны «сегодня», важна дата документа)
-        LedgerService::append($card, $le, null, CardOperation::$decrease_action, -50, ['document_date' => '2025-12-20', 'document_number' => 'A1', 'document_type' => 'Чек']);
-        $old = LedgerService::append($card, $le, null, CardOperation::$decrease_action, -10, ['document_date' => '2025-12-30', 'document_number' => 'A2', 'document_type' => 'Чек']);
+        LedgerService::append($card, $le, null, CardOperation::$decreser_action, -50, ['document_date' => '2025-12-20', 'document_number' => 'A1', 'document_type' => 'Чек']);
+        $old = LedgerService::append($card, $le, null, CardOperation::$decreser_action, -10, ['document_date' => '2025-12-30', 'document_number' => 'A2', 'document_type' => 'Чек']);
         $new = LedgerService::append($card, $le, null, CardOperation::$increase_action, 20, ['document_date' => '2026-01-03', 'document_number' => 'B1', 'document_type' => 'Чек']);
         // сторно декабрьского чека, сделанное в январе — уходит вместе с ним
         LedgerService::append($card, $le, null, CardOperation::$cancel_action, 10, ['document_date' => '2026-01-04', 'document_number' => 'A2', 'document_type' => 'Сторно'], $old);
